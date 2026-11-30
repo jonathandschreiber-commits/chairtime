@@ -32,11 +32,13 @@ export default function SignupPage() {
 
   const [selectedPlan, setSelectedPlan] =
     useState("scheduling");
+  const [showAiPlanOnly, setShowAiPlanOnly] = useState(false);
 
   useEffect(() => {
     const plan = new URLSearchParams(window.location.search).get("plan");
     if (plan === "scheduling" || plan === "scheduling_ai") {
       setSelectedPlan(plan);
+      setShowAiPlanOnly(plan === "scheduling_ai");
     }
   }, []);
 
@@ -272,7 +274,9 @@ export default function SignupPage() {
         <section className={styles.card}>
           <div className={styles.brand}>
             <h1 className={styles.brandName}>
-              <ShopMessage>Start your free month</ShopMessage>
+              {showAiPlanOnly
+                ? t("Business Management + AI Receptionist")
+                : t("Start your free month")}
             </h1>
 
             <p className={styles.brandText}>
@@ -666,7 +670,9 @@ export default function SignupPage() {
                 }}
               >
                 <h2 className={styles.sectionTitle}>
-                  {t("Choose your plan")}
+                  {showAiPlanOnly
+                    ? t("Business Management + AI Receptionist")
+                    : t("Choose your plan")}
                 </h2>
 
                 <p
@@ -677,7 +683,16 @@ export default function SignupPage() {
                     marginTop: "5px",
                   }}
                 >
-                  {t("Both plans include your first 30 days free. Choose what works best for your business.")}
+                  {showAiPlanOnly ? (
+                    <button
+                      type="button"
+                      className={styles.backLink}
+                      onClick={() => setShowAiPlanOnly(false)}
+                      disabled={loading}
+                    >
+                      {t("Choose your plan")}
+                    </button>
+                  ) : t("Both plans include your first 30 days free. Choose what works best for your business.")}
                 </p>
               </div>
 
@@ -697,6 +712,7 @@ export default function SignupPage() {
                   }
                   disabled={loading}
                   style={{
+                    display: showAiPlanOnly ? "none" : undefined,
                     textAlign: "left",
                     padding: "20px",
                     borderRadius: "18px",
