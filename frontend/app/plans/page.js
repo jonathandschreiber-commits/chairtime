@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Script from "next/script";
 import styles from "./plans.module.css";
 
 export const metadata = {
@@ -9,6 +10,27 @@ export const metadata = {
 export default function PlansPage() {
   return (
     <>
+      <Script id="daytello-meta-pixel" strategy="afterInteractive">
+        {`
+          !function(f,b,e,v,n,t,s) {
+            if(f.fbq)return;
+            n=f.fbq=function(){n.callMethod?
+              n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+            if(!f._fbq)f._fbq=n;
+            n.push=n;
+            n.loaded=!0;
+            n.version='2.0';
+            n.queue=[];
+            t=b.createElement(e);
+            t.async=!0;
+            t.src=v;
+            s=b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t,s);
+          }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+          fbq('init', '1673469827486937');
+          fbq('track', 'PageView');
+        `}
+      </Script>
       <section className={styles.hero}>
         <h1>Let clients book while you work.</h1>
         <p>Fill your calendar, send reminders, and capture more sales. Add an AI receptionist to answer calls when you’re with a client.</p>
