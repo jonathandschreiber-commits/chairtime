@@ -1,0 +1,153 @@
+.hero {
+  background: linear-gradient(115deg,#270766,#5922b5 62%,#006d76);
+  color: white;
+  text-align: center;
+  padding: 55px 20px 90px;
+}
+
+.hero h1 {
+  font-size: clamp(2.4rem,6vw,4.6rem);
+  letter-spacing: -.058em;
+  line-height: 1.03;
+  margin: 0 auto 15px;
+  max-width: 800px;
+}
+
+.hero p {
+  max-width: 560px;
+  margin: 0 auto 16px;
+  color: #f6efff;
+}
+
+.trial {
+  display: inline-block;
+  border: 1px solid #ffffff66;
+  border-radius: 30px;
+  padding: 5px 14px;
+  font-weight: 700;
+  font-size: .875rem;
+}
+
+.plans {
+  max-width: 1040px;
+  margin: -54px auto 30px;
+  position: relative;
+  padding: 0 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.card {
+  border-radius: 24px;
+  padding: 27px;
+  background: #fff;
+  border: 1px solid #ded3f4;
+  box-shadow: 0 12px 28px #260b5512;
+  display: flex;
+  flex-direction: column;
+}
+
+.ai {
+  background: #e9fffa;
+  border-color: #8be5d2;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.27rem;
+  line-height: 1.2;
+}
+
+.card p {
+  margin: 9px 0;
+}
+
+.price {
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: -.055em;
+  line-height: 1.12;
+  margin-top: 15px;
+}
+
+.price small {
+  font-size: 1rem;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.included {
+  color: #075443;
+  background: #baf4e5;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-weight: 750;
+  align-self: flex-start;
+  margin-top: 9px;
+}
+
+.terms {
+  font-size: .9rem;
+  color: #3e4d52;
+}
+
+.features {
+  list-style: none;
+  padding: 0;
+  margin: 13px 0 20px;
+}
+
+.features li {
+  padding: 6px 0 6px 24px;
+  position: relative;
+}
+
+.features li::before {
+  content: "✓";
+  color: #08755e;
+  font-weight: 900;
+  position: absolute;
+  left: 0;
+}
+
+.card a {
+  margin-top: auto;
+  background: #5325a0;
+  color: white;
+  border: 0;
+  border-radius: 11px;
+  width: 100%;
+  min-height: 50px;
+  font: inherit;
+  font-weight: 750;
+  padding: 10px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.ai a {
+  background: #056757;
+}
+
+
+@media(max-width:685px){.hero {
+  padding: 34px 17px 70px;
+}
+
+.plans {
+  grid-template-columns: 1fr;
+  margin-top: -44px;
+  padding: 0 14px;
+  gap: 14px;
+}
+
+.card {
+  padding: 19px;
+}
+
+.price {
+  font-size: 2.65rem;
+}
+
+}
