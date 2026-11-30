@@ -1,5 +1,6 @@
 import os
 from datetime import datetime, timezone
+from hashlib import sha256
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -654,6 +655,44 @@ def get_signup_pricing():
     except RuntimeError:
         return {"metered_ai": False}
     return {"metered_ai": True, "trial_ai_overages": trial_ai_overages_enabled()}
+
+
+class TrialCheckoutVerification(BaseModel):
+    session_id: str
+
+
+@router.post("/verify-trial-checkout")
+def verify_trial_checkout(
+    payload: TrialCheckoutVerification,
+    current_user: User = Depends(get_current_user),
+):
+    session_id = payload.session_id
+    if not session_id.startswith("cs_live_") or len(session_id) > 255:
+        raise HTTPException(status_code=404, detail="Trial checkout not found.")
+
+    stripe.api_key = get_stripe_secret_key()
+    try:
+        checkout = stripe.checkout.Session.retrieve(session_id, expand=["subscription"])
+    except stripe.InvalidRequestError:
+        raise HTTPException(status_code=404, detail="Trial checkout not found.") from None
+    except stripe.StripeError:
+        raise HTTPException(status_code=502, detail="Unable to verify trial checkout.") from None
+
+    metadata = checkout.get("metadata") or {}
+    if (
+        metadata.get("owner_user_id") != str(current_user.id)
+        or metadata.get("plan") not in {"scheduling", "scheduling_ai"}
+        or checkout.get("mode") != "subscription"
+        or checkout.get("status") != "complete"
+        or not checkout.get("livemode")
+    ):
+        raise HTTPException(status_code=404, detail="Trial checkout not found.")
+
+    subscription = checkout.get("subscription")
+    if not subscription or subscription.get("status") != "trialing":
+        raise HTTPException(status_code=404, detail="Trial checkout not found.")
+
+    return {"event_id": sha256(session_id.encode()).hexdigest()}
 
 
 @router.post("/create-checkout-session")
