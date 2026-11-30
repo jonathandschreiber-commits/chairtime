@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import Script from "next/script";
+import { metaPixelSetup } from "@/lib/meta-pixel";
 import { useEffect, useState } from "react";
 
 export default function PaymentSuccessPage() {
@@ -8,6 +10,7 @@ export default function PaymentSuccessPage() {
   const [selectedPlan, setSelectedPlan] =
     useState("scheduling");
 
+  const [trialEventId, setTrialEventId] = useState("");
   const [meteredAi, setMeteredAi] = useState(false);
 
   useEffect(() => {
@@ -24,6 +27,31 @@ export default function PaymentSuccessPage() {
     setShopSlug(storedShopSlug);
     setSelectedPlan(storedPlan);
     setMeteredAi(sessionStorage.getItem("daytello_signup_metered_ai") === "true");
+  }, []);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const sessionId = url.searchParams.get("session_id");
+    if (!sessionId) return;
+
+    const controller = new AbortController();
+    fetch("/api/billing/verify-trial-checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const { event_id: eventId } = await response.json();
+        if (controller.signal.aborted || !/^[a-f0-9]{64}$/.test(eventId)) return;
+
+        url.searchParams.delete("session_id");
+        window.history.replaceState(window.history.state, "", url);
+        setTrialEventId(eventId);
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, []);
 
   const isAiPlan =
@@ -52,6 +80,22 @@ export default function PaymentSuccessPage() {
           "linear-gradient(135deg, #f8fafc 0%, #eef2f7 100%)",
       }}
     >
+      {trialEventId && (
+        <Script id="daytello-meta-trial" strategy="afterInteractive">
+          {`
+            (function () {
+              const eventId = ${JSON.stringify(trialEventId)};
+              const storageKey = 'daytello-meta-trial:' + eventId;
+              try {
+                if (localStorage.getItem(storageKey)) return;
+                localStorage.setItem(storageKey, '1');
+              } catch {}
+              ${metaPixelSetup}
+              fbq('track', 'StartTrial', {}, { eventID: eventId });
+            })();
+          `}
+        </Script>
+      )}
       <section
         style={{
           width: "100%",
