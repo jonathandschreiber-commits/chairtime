@@ -33,6 +33,13 @@ export default function SignupPage() {
   const [selectedPlan, setSelectedPlan] =
     useState("scheduling");
 
+  useEffect(() => {
+    const plan = new URLSearchParams(window.location.search).get("plan");
+    if (plan === "scheduling" || plan === "scheduling_ai") {
+      setSelectedPlan(plan);
+    }
+  }, []);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
