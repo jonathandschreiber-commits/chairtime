@@ -2,8 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.appointment_removal import require_no_upcoming_appointments
+from app.booking_lock import lock_booking_provider
 from app.database import get_db
-from app.models import Barber, Service, ServiceCatalog, User
+from app.models import Appointment, Barber, Service, ServiceCatalog, User
 from app.routes.auth import get_current_user
 from app.schemas import (
     ServiceCatalogCreate,
@@ -98,6 +100,7 @@ def seed_catalog_from_existing_services(
         .filter(
             Service.shop_slug
             == shop_slug,
+            Service.is_active.is_(True),
         )
         .all()
     )
@@ -493,47 +496,28 @@ def delete_service_catalog_item(
         current_user
     )
 
-    catalog_item = (
-        db.query(ServiceCatalog)
-        .filter(
-            ServiceCatalog.id
-            == catalog_id,
-            ServiceCatalog.shop_slug
-            == shop_slug,
-        )
-        .first()
-    )
-
+    catalog_item = db.query(ServiceCatalog).filter(
+        ServiceCatalog.id == catalog_id, ServiceCatalog.shop_slug == shop_slug
+    ).with_for_update().first()
     if not catalog_item:
-        raise HTTPException(
-            status_code=404,
-            detail="Service not found",
-        )
+        raise HTTPException(404, "Service not found")
 
-    assigned_staff = (
-        get_assignment_details(
-            db=db,
-            shop_slug=shop_slug,
-            service_name=(
-                catalog_item.name
-            ),
-        )
+    assignments = db.query(Service).filter(
+        Service.shop_slug == shop_slug,
+        func.lower(Service.name) == normalized_name(catalog_item.name),
     )
+    db.query(Barber.id).filter(
+        Barber.shop_slug == shop_slug,
+        Barber.id.in_(assignments.with_entities(Service.barber_id).statement),
+    ).order_by(Barber.id).with_for_update().all()
 
-    if assigned_staff:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "message": (
-                    "This service is still "
-                    "assigned to staff."
-                ),
-                "assigned_staff": (
-                    assigned_staff
-                ),
-            },
-        )
-
+    require_no_upcoming_appointments(
+        db, shop_slug, catalog_item.name,
+        Appointment.service_id.in_(assignments.with_entities(Service.id).statement),
+    )
+    assignments.filter(Service.is_active.is_(True)).update(
+        {Service.is_active: False}, synchronize_session=False
+    )
     db.delete(
         catalog_item
     )
@@ -580,26 +564,6 @@ def create_service(
             ),
         )
 
-    if payload.barber_id:
-        barber = (
-            db.query(Barber)
-            .filter(
-                Barber.id
-                == payload.barber_id,
-                Barber.shop_slug
-                == shop_slug,
-            )
-            .first()
-        )
-
-        if not barber:
-            raise HTTPException(
-                status_code=404,
-                detail=(
-                    "Staff member not found"
-                ),
-            )
-
     service_name = clean_name(
         payload.name
     )
@@ -612,13 +576,10 @@ def create_service(
             ),
         )
 
-    catalog_item = (
-        find_catalog_item_by_name(
-            db=db,
-            shop_slug=shop_slug,
-            name=service_name,
-        )
-    )
+    catalog_item = db.query(ServiceCatalog).filter(
+        ServiceCatalog.shop_slug == shop_slug,
+        func.lower(ServiceCatalog.name) == normalized_name(service_name),
+    ).with_for_update().first()
 
     if not catalog_item:
         raise HTTPException(
@@ -640,6 +601,7 @@ def create_service(
     )
 
     if payload.barber_id:
+        lock_booking_provider(db, shop_slug, payload.barber_id)
         existing_assignment = (
             db.query(Service)
             .filter(
@@ -797,6 +759,12 @@ def delete_service(
             detail="Service not found",
         )
 
+    if service.barber_id:
+        lock_booking_provider(db, shop_slug, service.barber_id, allow_inactive=True)
+
+    require_no_upcoming_appointments(
+        db, shop_slug, service.name, Appointment.service_id == service.id
+    )
     service.is_active = False
 
     db.commit()

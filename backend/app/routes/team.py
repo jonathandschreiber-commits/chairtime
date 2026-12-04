@@ -74,6 +74,7 @@ def validate_barber_for_shop(
         .filter(
             Barber.id == barber_id,
             Barber.shop_slug == shop_slug,
+            Barber.is_active.is_(True),
         )
         .first()
     )
@@ -270,6 +271,8 @@ def update_team_member(
             payload.can_accept_payments
         )
 
+    if payload.is_active:
+        validate_barber_for_shop(db, team_member.shop_slug, team_member.barber_id)
     if payload.is_active is not None:
         team_member.is_active = payload.is_active
 
@@ -405,6 +408,7 @@ def activate_team_member(
             detail="The shop owner is already active.",
         )
 
+    validate_barber_for_shop(db, team_member.shop_slug, team_member.barber_id)
     team_member.is_active = True
 
     try:

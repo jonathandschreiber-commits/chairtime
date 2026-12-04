@@ -67,6 +67,11 @@ def run_startup_migrations():
         dialect_name = engine.dialect.name
 
         if dialect_name == "postgresql":
+            conn.execute(text(
+                "ALTER TABLE barbers ADD COLUMN IF NOT EXISTS "
+                "is_active BOOLEAN NOT NULL DEFAULT TRUE"
+            ))
+
             conn.execute(
                 text(
                     """
@@ -342,6 +347,9 @@ def run_startup_migrations():
             )
 
         elif dialect_name == "sqlite":
+            add_sqlite_column_if_missing(
+                conn, "barbers", "is_active", "BOOLEAN NOT NULL DEFAULT 1"
+            )
             add_sqlite_column_if_missing(
                 conn,
                 "blocked_times",

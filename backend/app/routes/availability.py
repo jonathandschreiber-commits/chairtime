@@ -93,6 +93,7 @@ def find_shop_barber(
         .filter(
             Barber.id == clean_barber_id,
             Barber.shop_slug == shop_slug,
+            Barber.is_active.is_(True),
         )
         .first()
     )

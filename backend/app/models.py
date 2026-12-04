@@ -9,6 +9,7 @@ from sqlalchemy import (
     String,
     Text,
     Time,
+    true,
 )
 from sqlalchemy.sql import func
 
@@ -202,6 +203,8 @@ class User(Base):
 
 class Barber(Base):
     __tablename__ = "barbers"
+
+    is_active = Column(Boolean, nullable=False, default=True, server_default=true())
 
     id = Column(
         String,
