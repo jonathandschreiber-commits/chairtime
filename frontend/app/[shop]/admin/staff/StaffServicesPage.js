@@ -483,23 +483,12 @@ export default function StaffServicesPage({ apiBase }) {
   async function deleteBarber(
     barber
   ) {
-    const teamMember =
-      getTeamMemberForBarber(
-        barber.id
-      );
-
-    if (teamMember) {
-      showStaffError(
-        `${barber.name} has a DayTello login account. The login account must remain linked to this staff member.`
-      );
-
-      return;
-    }
-
-    const confirmed =
-      window.confirm(
-        `Delete ${barber.name}?`
-      );
+    const teamMember = getTeamMemberForBarber(barber.id);
+    const confirmed = window.confirm(
+      teamMember
+        ? `Delete ${barber.name} and disable their DayTello login?`
+        : `Delete ${barber.name}?`
+    );
 
     if (!confirmed) return;
 
@@ -1073,26 +1062,6 @@ export default function StaffServicesPage({ apiBase }) {
         .json()
         .catch(() => ({}));
 
-      if (
-        error.detail &&
-        typeof error.detail ===
-          "object"
-      ) {
-        const staff =
-          error.detail
-            .assigned_staff || [];
-
-        if (staff.length > 0) {
-          setServiceMessage(
-            `${service.name} is currently assigned to: ${staff.join(
-              ", "
-            )}. Remove those assignments in Shop Setup first.`
-          );
-
-          return;
-        }
-      }
-
       setServiceMessage(
         typeof error.detail ===
           "string"
@@ -1604,16 +1573,12 @@ export default function StaffServicesPage({ apiBase }) {
                               <ShopMessage>Edit</ShopMessage>
                             </button>
 
-                            {!teamMember && (
-                              <button
-                                onClick={() =>
-                                  deleteBarber(
-                                    barber
-                                  )
-                                }
-                                className="bg-red-600 text-white px-4 py-2 rounded-xl font-semibold"
-                              ><ShopMessage>{"Delete"}</ShopMessage></button>
-                            )}
+                            <button
+                              onClick={() => deleteBarber(barber)}
+                              className="bg-red-600 text-white px-4 py-2 rounded-xl font-semibold"
+                            >
+                              <ShopMessage>Delete</ShopMessage>
+                            </button>
                           </div>
                         </div>
 
@@ -1794,22 +1759,12 @@ export default function StaffServicesPage({ apiBase }) {
                           <ShopMessage>Edit</ShopMessage>
                         </button>
 
-                        {service.assignment_count >
-                        0 ? (
-                          <button
-                            disabled
-                            className="bg-gray-300 text-gray-600 px-4 py-2 rounded-xl cursor-not-allowed font-semibold"
-                          ><ShopMessage>{"In Use"}</ShopMessage></button>
-                        ) : (
-                          <button
-                            onClick={() =>
-                              deleteService(
-                                service
-                              )
-                            }
-                            className="bg-red-600 text-white px-4 py-2 rounded-xl font-semibold"
-                          ><ShopMessage>{"Delete"}</ShopMessage></button>
-                        )}
+                        <button
+                          onClick={() => deleteService(service)}
+                          className="bg-red-600 text-white px-4 py-2 rounded-xl font-semibold"
+                        >
+                          <ShopMessage>Delete</ShopMessage>
+                        </button>
                       </div>
                     </div>
                   )}

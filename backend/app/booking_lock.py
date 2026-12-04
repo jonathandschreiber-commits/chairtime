@@ -2,13 +2,15 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models import Barber
+from app.models import Barber, Service
 
 
 def lock_booking_provider(
     db: Session,
     shop_slug: str,
     barber_id: str,
+    *,
+    allow_inactive: bool = False,
 ) -> Barber:
     """
     Lock a provider's database row while checking and
@@ -54,12 +56,19 @@ def lock_booking_provider(
     if database_dialect == "postgresql":
         query = query.with_for_update()
 
-    barber = query.first()
+    barber = query.populate_existing().first()
 
-    if barber is None:
+    if barber is None or (not allow_inactive and not barber.is_active):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Staff member not found.",
         )
 
     return barber
+
+
+def require_active_booking_service(db: Session, service: Service) -> None:
+    # Read again after taking the provider lock to see any concurrent removal.
+    db.refresh(service)
+    if not service.is_active:
+        raise HTTPException(409, "This service is no longer available for booking.")

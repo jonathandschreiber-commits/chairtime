@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.booking_lock import lock_booking_provider
+from app.booking_lock import lock_booking_provider, require_active_booking_service
 from app.database import get_db
 from app.models import (
     Appointment, Barber, Service, Shop, AvailabilityRule,
@@ -70,7 +70,7 @@ def build_shop_information(db: Session, shop_slug: str,
         target_date = datetime.now(ZoneInfo(shop.timezone)).date()
     day_start = datetime.combine(target_date, datetime.min.time())
     day_end = day_start + timedelta(days=1)
-    roster = (db.query(Barber).filter(Barber.shop_slug == shop.slug)
+    roster = (db.query(Barber).filter(Barber.shop_slug == shop.slug, Barber.is_active.is_(True))
               .order_by(Barber.name, Barber.id).all())
     roster_by_id = {staff.id: staff for staff in roster}
     services = (db.query(Service).filter(
@@ -396,6 +396,7 @@ def resolve_barber_from_roster(
         db.query(Barber)
         .filter(
             Barber.shop_slug == shop_slug,
+            Barber.is_active.is_(True),
         )
         .order_by(Barber.name)
         .all()
@@ -414,6 +415,7 @@ def resolve_barber_from_roster(
         db.query(Barber)
         .filter(
             Barber.shop_slug == shop_slug,
+            Barber.is_active.is_(True),
             Barber.name.ilike(spoken_name),
         )
         .first()
@@ -683,6 +685,7 @@ def get_service_barber_candidates(
         db.query(Barber)
         .filter(
             Barber.shop_slug == shop_slug,
+            Barber.is_active.is_(True),
         )
         .order_by(Barber.name)
         .all()
@@ -1365,6 +1368,7 @@ def voice_book_appointment(
             shop_slug=payload.shop_slug,
             barber_id=barber.id,
         )
+        require_active_booking_service(db, service)
 
         #
         # Availability must be checked again

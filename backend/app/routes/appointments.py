@@ -8,7 +8,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.booking_lock import lock_booking_provider
+from app.booking_lock import lock_booking_provider, require_active_booking_service
 from app.database import get_db
 from app.models import (
     Appointment,
@@ -849,6 +849,7 @@ def save_new_appointment(
         shop_slug=shop_slug,
         barber_id=str(barber.id),
     )
+    require_active_booking_service(db, service)
 
     if require_future and payload.start_datetime <= datetime.now(
         ZoneInfo(shop.timezone)
@@ -1249,6 +1250,7 @@ def update_admin_appointment_status(
             db=db,
             shop_slug=shop_slug,
             barber_id=str(appointment.barber_id),
+            allow_inactive=appointment_status != "confirmed",
         )
 
         # Refresh after acquiring the lock so we do not
@@ -1258,6 +1260,11 @@ def update_admin_appointment_status(
     old_status = str(
         appointment.status or ""
     ).strip().lower()
+
+    if appointment_status == "confirmed" and old_status != "confirmed":
+        require_active_booking_service(
+            db, find_appointment_service(db, appointment, shop_slug)
+        )
 
     if (
         old_status == "canceled"
@@ -1382,6 +1389,7 @@ def reschedule_admin_appointment(
         shop_slug=shop_slug,
         barber_id=str(appointment.barber_id),
     )
+    require_active_booking_service(db, service)
 
     verify_no_reschedule_conflict(
         db,
@@ -1597,6 +1605,7 @@ def update_appointment_status_compatibility(
             db=db,
             shop_slug=shop_slug,
             barber_id=str(appointment.barber_id),
+            allow_inactive=status_value != "confirmed",
         )
 
         # Re-read the appointment after acquiring
@@ -1606,6 +1615,11 @@ def update_appointment_status_compatibility(
     old_status = str(
         appointment.status or ""
     ).strip().lower()
+
+    if status_value == "confirmed" and old_status != "confirmed":
+        require_active_booking_service(
+            db, find_appointment_service(db, appointment, shop_slug)
+        )
 
     if (
         old_status == "canceled"
@@ -1730,6 +1744,7 @@ def reschedule_appointment_compatibility(
         shop_slug=shop_slug,
         barber_id=str(appointment.barber_id),
     )
+    require_active_booking_service(db, service)
 
     verify_no_reschedule_conflict(
         db,

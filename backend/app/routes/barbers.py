@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.appointment_removal import require_no_upcoming_appointments
+from app.booking_lock import lock_booking_provider
 from app.database import get_db
 from app.models import (
     Appointment,
-    AvailabilityRule,
     Barber,
-    BlockedTime,
     Service,
     User,
 )
@@ -131,7 +131,8 @@ def list_barbers(
         db.query(Barber)
         .filter(
             Barber.shop_slug
-            == requested_shop_slug
+            == requested_shop_slug,
+            Barber.is_active.is_(True),
         )
         .all()
     )
@@ -167,90 +168,22 @@ def delete_barber(
             ),
         )
 
-    barber = (
-        db.query(Barber)
-        .filter(
-            Barber.id == barber_id,
-            Barber.shop_slug
-            == authenticated_shop_slug,
-        )
-        .first()
+    barber = lock_booking_provider(db, authenticated_shop_slug, barber_id)
+    require_no_upcoming_appointments(
+        db, authenticated_shop_slug, barber.name, Appointment.barber_id == barber.id
     )
-
-    if not barber:
-        raise HTTPException(
-            status_code=404,
-            detail="Staff member not found",
-        )
-
-    #
-    # Preserve appointment history.
-    #
-    appointment_count = (
-        db.query(Appointment)
-        .filter(
-            Appointment.barber_id == barber_id,
-            Appointment.shop_slug
-            == authenticated_shop_slug,
-        )
-        .count()
-    )
-
-    if appointment_count > 0:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"{barber.name} cannot be deleted because "
-                f"{appointment_count} appointment"
-                f"{'' if appointment_count == 1 else 's'} "
-                "are associated with this staff member."
-            ),
-        )
-
-    try:
-        #
-        # Remove staff-specific configuration first.
-        #
-        db.query(Service).filter(
-            Service.barber_id == barber_id,
-            Service.shop_slug
-            == authenticated_shop_slug,
-        ).delete(
-            synchronize_session=False
-        )
-
-        db.query(AvailabilityRule).filter(
-            AvailabilityRule.barber_id
-            == barber_id,
-            AvailabilityRule.shop_slug
-            == authenticated_shop_slug,
-        ).delete(
-            synchronize_session=False
-        )
-
-        db.query(BlockedTime).filter(
-            BlockedTime.barber_id == barber_id,
-            BlockedTime.shop_slug
-            == authenticated_shop_slug,
-        ).delete(
-            synchronize_session=False
-        )
-
-        #
-        # Now the staff member can safely be removed.
-        #
-        db.delete(barber)
-        db.commit()
-
-    except Exception:
-        db.rollback()
-
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                f"{barber.name} could not be deleted."
-            ),
-        )
+    barber.is_active = False
+    db.query(Service).filter(
+        Service.shop_slug == authenticated_shop_slug,
+        Service.barber_id == barber.id,
+        Service.is_active.is_(True),
+    ).update({Service.is_active: False}, synchronize_session=False)
+    db.query(User).filter(
+        User.shop_slug == authenticated_shop_slug,
+        User.barber_id == barber.id,
+        User.role != "owner",
+    ).update({User.is_active: False}, synchronize_session=False)
+    db.commit()
 
     return {
         "message": (
@@ -278,6 +211,7 @@ def update_barber(
             Barber.id == barber_id,
             Barber.shop_slug
             == authenticated_shop_slug,
+            Barber.is_active.is_(True),
         )
         .first()
     )

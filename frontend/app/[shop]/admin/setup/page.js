@@ -2199,18 +2199,19 @@ export default function SetupPage() {
             time you want to manage.
           </p>
 
+          <a
+            href={`/${shopSlug}/admin/staff`}
+            className="inline-block font-semibold text-indigo-700 underline"
+          >
+            <ShopMessage>Staff &amp; Services</ShopMessage>
+          </a>
+
           {barbers.length === 0 ? (
             <div className="space-y-3">
               <p className="text-gray-500">
                 {t("No staff members found.")}
               </p>
 
-              <a
-                href={`/${shopSlug}/admin/staff`}
-                className="inline-block bg-black text-white px-4 py-3 rounded-xl font-bold"
-              >
-                {t("Add Staff")}
-              </a>
             </div>
           ) : (
             <select
