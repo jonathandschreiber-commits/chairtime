@@ -68,6 +68,8 @@ export default function StaffServicesPage({ apiBase }) {
     setEditedServiceName,
   ] = useState("");
 
+  const [staffDeleteErrors, setStaffDeleteErrors] = useState({});
+
   const [staffMessage, setStaffMessage] =
     useState("");
 
@@ -492,30 +494,33 @@ export default function StaffServicesPage({ apiBase }) {
 
     if (!confirmed) return;
 
-    const response = await fetch(
-      `/api/shops/${encodeURIComponent(
-        shopSlug
-      )}/barbers/${encodeURIComponent(
-        barber.id
-      )}`,
-      {
-        method: "DELETE",
-        headers: {
-          Accept: "application/json",
-        },
-      }
-    );
+    setStaffDeleteErrors((errors) => ({ ...errors, [barber.id]: null }));
 
-    if (!response.ok) {
-      const error = await response
-        .json()
-        .catch(() => ({}));
-
-      showStaffError(
-        error.detail ||
-          "Could not delete staff member."
+    const failureMessage = "Could not delete staff member.";
+    try {
+      const response = await fetch(
+        `/api/shops/${encodeURIComponent(shopSlug)}/barbers/${encodeURIComponent(barber.id)}`,
+        { method: "DELETE", headers: { Accept: "application/json" } }
       );
 
+      if (!response.ok) {
+        const { detail } = await response.json().catch(() => ({}));
+        setStaffDeleteErrors((errors) => ({
+          ...errors,
+          [barber.id]: {
+            message: response.status === 409
+              ? "Can’t delete staff member with future appointments scheduled."
+              : failureMessage,
+            detail: typeof detail === "string" && detail !== failureMessage ? detail : "",
+          },
+        }));
+        return;
+      }
+    } catch {
+      setStaffDeleteErrors((errors) => ({
+        ...errors,
+        [barber.id]: { message: failureMessage },
+      }));
       return;
     }
 
@@ -1581,6 +1586,15 @@ export default function StaffServicesPage({ apiBase }) {
                             </button>
                           </div>
                         </div>
+
+                        {staffDeleteErrors[barber.id] && (
+                          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">
+                            <p className="font-bold"><ShopMessage>{staffDeleteErrors[barber.id].message}</ShopMessage></p>
+                            {staffDeleteErrors[barber.id].detail && (
+                              <p className="mt-1 text-sm">{staffDeleteErrors[barber.id].detail}</p>
+                            )}
+                          </div>
+                        )}
 
                         {teamMember && (
                           <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
