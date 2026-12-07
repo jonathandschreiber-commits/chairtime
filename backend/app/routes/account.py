@@ -9,6 +9,7 @@ from typing import Literal
 from app.database import get_db
 from app.models import Shop, User
 from app.routes.auth import get_current_user
+from app.shop_questions import ShopQuestion, SupportRequest, find_guide, send_support_request
 from app.routes.billing import (
     get_ai_voice_price_id,
     get_scheduling_price_id,
@@ -909,3 +910,29 @@ def get_ai_usage(current_user: User = Depends(get_current_user), db: Session = D
         raise HTTPException(status_code=503, detail="Usage and billing information is temporarily unavailable. Please try again.")
     except stripe.StripeError:
         raise HTTPException(status_code=502, detail="Unable to load usage and billing information. Please try again.")
+
+
+@router.post("/questions")
+def answer_shop_question(
+    request: ShopQuestion,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    shop = get_owner_shop(current_user, db)
+    if request.shop_slug != shop.slug:
+        raise HTTPException(403, "This question must be submitted from your own shop.")
+    answer, _ = find_guide(request.question)
+    return {"answer": answer}
+
+
+@router.post("/questions/escalate")
+def escalate_shop_question(
+    request: SupportRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    shop = get_owner_shop(current_user, db)
+    if request.shop_slug != shop.slug:
+        raise HTTPException(403, "This question must be submitted from your own shop.")
+    send_support_request(shop, current_user, request)
+    return {"sent": True}

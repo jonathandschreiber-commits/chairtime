@@ -325,6 +325,15 @@ export default async function AdminHome({
         }]
       : []),
 
+    ...(shop || currentUser?.shop_slug ? [{
+      name: "Ask DayTello",
+      description: "Get answers or contact DayTello Support.",
+      href: `/${encodeURIComponent(shop || currentUser.shop_slug)}/admin/questions`,
+      icon: "?",
+      cardClass: "bg-gradient-to-br from-indigo-50 to-violet-100 border-indigo-200",
+      iconClass: "bg-gradient-to-br from-indigo-500 to-violet-600",
+      arrowClass: "text-indigo-600 border-indigo-300 hover:bg-indigo-100",
+    }] : []),
     {
       name: "Account Options",
       description:
