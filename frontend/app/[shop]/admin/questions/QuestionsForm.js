@@ -99,7 +99,10 @@ export default function QuestionsForm({ shop }) {
         <label htmlFor="support-details" className="block font-semibold text-gray-900">
           Anything else for Support? (optional)
         </label>
-        <textarea id="support-details" rows={3} maxLength={2000} disabled={busy}
+        <p id="support-details-help" className="text-sm text-gray-700">
+          Is there something you wish DayTello could do? Tell us what you’re trying to accomplish and how it would help your shop.
+        </p>
+        <textarea id="support-details" aria-describedby="support-details-help" rows={3} maxLength={2000} disabled={busy}
           placeholder="Include what you tried and the error you saw. Leave out passwords and card details."
           value={followUp} onChange={(event) => setFollowUp(event.target.value)}
           className="w-full rounded-xl border border-gray-300 p-3" />
