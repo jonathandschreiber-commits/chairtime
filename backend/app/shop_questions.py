@@ -13,11 +13,16 @@ from pydantic import BaseModel, Field, field_validator
 logger = logging.getLogger(__name__)
 
 GUIDES = (
+    (r"\bpackages?\b|\bprepaid sessions?\b|\bsessions? (?:left|remaining)\b",
+     "Yes. In Shop Admin, open Staff & Services → Service Packages to create a package with a service, session count, price, and expiration date. "
+     "Use Retail to send the customer a package payment link. The package becomes active after payment is confirmed. "
+     "DayTello tracks the balance as sessions are used. Open Customers to see how many sessions the customer has left, or check eligible sessions on their appointment.",
+     "Check whether payment was confirmed, the package has expired, and the appointment uses the service covered by the package."),
     (r"\b(delete|remove)\b.*\b(staff|employee|service)\b|\b(staff|employee|service)\b.*\b(delete|remove)\b",
      "In Shop Admin, open Shop Setup → Staff & Services. Find the staff member or service and choose Delete. "
      "Upcoming or in-progress appointments can block deletion. Review the warning on the card and resolve those appointments before retrying.",
      "If no active appointment remains, compare the appointment status, shop time zone, and assigned staff or service against the deletion check. If the API returns a conflict and the page shows no error, render the conflict beside the Delete button."),
-    (r"\b(add|create)\b.*\b(staff|employee|service)\b",
+    (r"\b(add|create)\b.*\b(staff|employee|service(?!\s+packages?\b))\b",
      "In Shop Admin, open Shop Setup → Staff & Services. Use Add Staff Member or add a service to the shop’s service list. "
      "To make a service bookable, assign it to the appropriate staff member in Shop Setup.",
      "Check whether the signed-in user is the shop owner and whether the service is assigned to the intended staff member."),
