@@ -85,7 +85,7 @@ export default function QuestionsForm({ shop }) {
       </button>
       {answer !== null && (
         <div role="status" className="space-y-3 rounded-xl bg-indigo-50 p-4 text-gray-900">
-          <p>{answer || "I couldn’t find a verified answer. You can send your question to DayTello Support."}</p>
+          <p className="whitespace-pre-line">{answer || "I couldn’t find a verified answer. You can send your question to DayTello Support."}</p>
           {answer && (
             <div className="flex flex-wrap items-center gap-3">
               <span>Did this answer your question?</span>
