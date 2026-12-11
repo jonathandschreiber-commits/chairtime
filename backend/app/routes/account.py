@@ -17,6 +17,7 @@ from app.routes.billing import (
     get_frontend_url,
     get_object_value,
     get_stripe_secret_key,
+    subscription_end_time,
     sync_subscription_to_shop,
     timestamp_to_datetime,
 )
@@ -148,7 +149,10 @@ def get_account_summary(
                 )
             )
 
-            if subscription_status and subscription_status != shop.subscription_status:
+            if subscription_status and (
+                subscription_status != shop.subscription_status
+                or subscription_end_time(subscription) != shop.subscription_ends_at
+            ):
                 sync_subscription_to_shop(subscription, db)
 
             cancel_at_period_end = bool(

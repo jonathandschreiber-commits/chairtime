@@ -1,8 +1,16 @@
+from datetime import datetime, timezone
+
 from fastapi import HTTPException
 
 
 def shop_subscription_ended(shop):
-    return shop is not None and shop.subscription_status in {"canceled", "incomplete_expired"}
+    if shop is None:
+        return False
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    return shop.subscription_status in {"canceled", "incomplete_expired"} or (
+        shop.subscription_ends_at is not None and shop.subscription_ends_at <= now
+    )
 
 
 def require_shop_booking_access(shop):
