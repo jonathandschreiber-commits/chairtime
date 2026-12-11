@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.shop_access import require_shop_booking_access
 from app.booking_lock import lock_booking_provider, require_active_booking_service
 from app.database import get_db
 from app.models import (
@@ -44,6 +45,7 @@ def require_voice_shop(db: Session, shop_slug: str):
     shop = db.query(Shop).filter(Shop.slug == shop_slug).first()
     if not shop:
         raise HTTPException(status_code=404, detail="Shop not found")
+    require_shop_booking_access(shop)
     return shop
 
 
@@ -1300,6 +1302,7 @@ def voice_book_appointment(
     payload: VoiceBookingRequest,
     db: Session = Depends(get_db),
 ):
+    require_voice_shop(db, payload.shop_slug)
     customer_name = clean_text(
         payload.customer_name
     )

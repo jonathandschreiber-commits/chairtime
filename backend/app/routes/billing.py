@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import Literal
 
+from app.shop_access import require_shop_booking_access
 from app.database import get_db
 from app.welcome_email import send_checkout_welcome
 from app.models import Appointment, Shop, User
@@ -1123,6 +1124,8 @@ def create_booking_setup_intent(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Business not found.",
         )
+
+    require_shop_booking_access(shop)
 
     if shop.payment_policy != "card_required":
         raise HTTPException(

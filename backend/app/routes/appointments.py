@@ -8,6 +8,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.shop_access import require_shop_booking_access
 from app.booking_lock import lock_booking_provider, require_active_booking_service
 from app.database import get_db
 from app.models import (
@@ -836,6 +837,8 @@ def save_new_appointment(
             detail="Customer phone number is required.",
         )
 
+    require_shop_booking_access(shop)
+
     end_datetime = calculate_appointment_end(
         payload.start_datetime,
         service,
@@ -935,6 +938,8 @@ def create_appointment(
         db,
         shop_slug,
     )
+
+    require_shop_booking_access(shop)
 
     barber_id = str(
         payload.barber_id or ""

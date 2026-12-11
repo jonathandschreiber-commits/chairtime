@@ -10,6 +10,7 @@ from fastapi import (
     BackgroundTasks,
     Depends,
     HTTPException,
+    Request,
     Security,
     status,
 )
@@ -23,6 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.shop_access import shop_subscription_ended
 from app.database import get_db
 from app.models import Shop, User
 from app.password_reset import (
@@ -152,6 +154,7 @@ def user_response(user: User) -> dict:
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials = Security(
         bearer_scheme
     ),
@@ -206,6 +209,18 @@ def get_current_user(
         fingerprint, session_fingerprint(user, get_jwt_secret())
     ):
         raise unauthorized_error
+
+    path = request.url.path
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and not (
+        path in {"/api/account/billing-portal", "/api/account/questions", "/api/account/questions/escalate"}
+        or path.startswith("/api/business/")
+        or path.endswith(("/cancel", "/refund"))
+    ):
+        shop = db.get(Shop, user.shop_id) if user.shop_id else (
+            db.query(Shop).filter_by(slug=user.shop_slug).first() if user.shop_slug else None
+        )
+        if shop_subscription_ended(shop):
+            raise HTTPException(403, "This shop’s subscription has ended. Open Account Options to manage billing.")
 
     return user
 

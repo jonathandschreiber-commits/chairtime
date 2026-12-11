@@ -148,6 +148,9 @@ def get_account_summary(
                 )
             )
 
+            if subscription_status and subscription_status != shop.subscription_status:
+                sync_subscription_to_shop(subscription, db)
+
             cancel_at_period_end = bool(
                 get_object_value(
                     subscription,

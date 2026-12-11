@@ -3,8 +3,10 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.shop_access import require_shop_booking_access
 from app.database import get_db
 from app.models import (
+    Shop,
     AvailabilityRule,
     Barber,
     Service,
@@ -454,6 +456,9 @@ def get_availability(
     requested_shop_slug = clean_shop_slug(
         shop_slug
     )
+
+    shop = db.query(Shop).filter(Shop.slug == requested_shop_slug).first()
+    require_shop_booking_access(shop)
 
     barber = find_shop_barber(
         db=db,
