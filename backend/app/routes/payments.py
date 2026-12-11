@@ -14,6 +14,7 @@ from uuid import UUID
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from app.shop_access import shop_subscription_ended
 from app.database import get_db
 from app.models import Appointment, Barber, Service, ServiceCatalog, Shop, User
 from app.service_packages import (PublishedRetailOffer, PurchaseRefund,PackageOffer, PackageSale, PackageRedemption, PackageCheckout, DeletedPackageOffer, PackageExpiration, expiration_date, package_sales, available_sales,
@@ -1079,7 +1080,7 @@ def publish_retail_offer(payload: PublishOfferInput, user: User = Depends(get_cu
 @router.get("/public-retail/{slug}")
 def public_retail_catalog(slug: str, db: Session = Depends(get_db)):
     shop = db.query(Shop).filter_by(slug=slug).first()
-    if not shop or shop.payment_policy not in {"accept_cards", "card_required"} or not shop.stripe_connect_account_id:
+    if not shop or shop_subscription_ended(shop) or shop.payment_policy not in {"accept_cards", "card_required"} or not shop.stripe_connect_account_id:
         return {"offers": []}
     published = {(entry.kind, entry.item_id) for entry in
                  db.query(PublishedRetailOffer).filter_by(shop_slug=slug)}
@@ -1100,7 +1101,7 @@ def public_retail_checkout(slug: str, payload: PublicPurchaseInput, db: Session 
     if len(digits) != 10:
         raise HTTPException(422, "Enter a valid US mobile number.")
     shop = db.query(Shop).filter_by(slug=slug).with_for_update().first()
-    if not shop or shop.payment_policy not in {"accept_cards", "card_required"} or not shop.stripe_connect_account_id:
+    if not shop or shop_subscription_ended(shop) or shop.payment_policy not in {"accept_cards", "card_required"} or not shop.stripe_connect_account_id:
         raise HTTPException(404, "Online purchases are unavailable.")
     if not db.get(PublishedRetailOffer, (slug, payload.kind, payload.item_id)):
         raise HTTPException(404, "This offer is no longer available online.")

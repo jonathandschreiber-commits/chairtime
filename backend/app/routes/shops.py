@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
  
+from app.shop_access import shop_subscription_ended
 from app.database import get_db
 from app.models import Shop, User
 from app.routes.auth import get_current_user
@@ -144,6 +145,7 @@ def public_shop_response(
         "phone": shop.phone,
         "timezone": shop.timezone,
         "payment_policy": shop.payment_policy,
+        "booking_enabled": not shop_subscription_ended(shop),
     }
  
  
@@ -167,6 +169,7 @@ def authenticated_shop_response(
         "phone": shop.phone,
         "timezone": shop.timezone,
         "payment_policy": shop.payment_policy,
+        "subscription_ended": shop_subscription_ended(shop),
         "ai_voice_enabled": bool(
             shop.ai_voice_enabled
         ),

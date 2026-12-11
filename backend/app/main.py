@@ -68,6 +68,10 @@ def run_startup_migrations():
 
         if dialect_name == "postgresql":
             conn.execute(text(
+                "ALTER TABLE shops ADD COLUMN IF NOT EXISTS subscription_ends_at TIMESTAMP"
+            ))
+
+            conn.execute(text(
                 "ALTER TABLE barbers ADD COLUMN IF NOT EXISTS "
                 "is_active BOOLEAN NOT NULL DEFAULT TRUE"
             ))
@@ -347,6 +351,8 @@ def run_startup_migrations():
             )
 
         elif dialect_name == "sqlite":
+            add_sqlite_column_if_missing(conn, "shops", "subscription_ends_at", "DATETIME")
+
             add_sqlite_column_if_missing(
                 conn, "barbers", "is_active", "BOOLEAN NOT NULL DEFAULT 1"
             )

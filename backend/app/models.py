@@ -70,6 +70,7 @@ class Shop(Base):
         String,
         nullable=True,
     )
+    subscription_ends_at = Column(DateTime, nullable=True)
     trial_ends_at = Column(
         DateTime,
         nullable=True,

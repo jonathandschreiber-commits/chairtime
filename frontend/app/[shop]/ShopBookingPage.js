@@ -173,6 +173,7 @@ export default function ShopBookingPage({ apiBase }) {
     return () => controller.abort();
   }, [apiBase, SHOP_SLUG]);
 
+  const [bookingEnabled, setBookingEnabled] = useState(null);
   const [shopTimezone, setShopTimezone] = useState("America/New_York");
   const [clockRevision, setClockRevision] = useState(0);
   const today = shopDateValue(shopTimezone);
@@ -350,6 +351,7 @@ export default function ShopBookingPage({ apiBase }) {
         ) {
           const shop = shops.find(item => item.slug === SHOP_SLUG);
           if (!shop) throw new Error("The booking shop could not be found.");
+          setBookingEnabled(shop.booking_enabled !== false);
           const timezone = shop.timezone || "America/New_York";
           setShopTimezone(timezone);
           setSelectedDate(shopDateValue(timezone));
@@ -1732,6 +1734,17 @@ export default function ShopBookingPage({ apiBase }) {
         )} •••• ${savedCard.last4}`
       : "";
 
+
+  if (bookingEnabled === false) {
+    return (
+      <main className="min-h-screen bg-indigo-50 p-6">
+        <section className="mx-auto max-w-xl rounded-2xl bg-white p-6 shadow">
+          <h1 className="text-2xl font-bold">{shopName || "Online booking"}</h1>
+          <p className="mt-2">Online booking is not available for this shop. Please contact the shop directly.</p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-4 sm:p-10">

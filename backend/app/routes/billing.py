@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from typing import Literal
 
+from app.shop_access import require_shop_booking_access
 from app.database import get_db
 from app.welcome_email import send_checkout_welcome
 from app.models import Appointment, Shop, User
@@ -180,6 +181,25 @@ def timestamp_to_datetime(timestamp):
         )
         .replace(tzinfo=None)
     )
+
+
+def subscription_end_time(subscription):
+    cancel_at = get_object_value(subscription, "cancel_at")
+    if cancel_at:
+        return timestamp_to_datetime(cancel_at)
+    if not get_object_value(subscription, "cancel_at_period_end", False):
+        return None
+    if get_object_value(subscription, "status") == "trialing":
+        trial_end = get_object_value(subscription, "trial_end")
+        if trial_end:
+            return timestamp_to_datetime(trial_end)
+    current_period_end = get_object_value(subscription, "current_period_end")
+    if current_period_end:
+        return timestamp_to_datetime(current_period_end)
+
+    items = get_object_value(get_object_value(subscription, "items", {}), "data", [])
+    item_period_ends = {get_object_value(item, "current_period_end") for item in items}
+    return timestamp_to_datetime(next(iter(item_period_ends))) if len(item_period_ends) == 1 else None
 
 
 def normalize_customer_phone(phone: str | None) -> str:
@@ -554,6 +574,7 @@ def sync_subscription_to_shop(
         shop.stripe_subscription_id = subscription_id
 
     shop.subscription_status = subscription_status
+    shop.subscription_ends_at = subscription_end_time(subscription)
 
     shop.trial_ends_at = timestamp_to_datetime(
         trial_end
@@ -1123,6 +1144,8 @@ def create_booking_setup_intent(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Business not found.",
         )
+
+    require_shop_booking_access(shop)
 
     if shop.payment_policy != "card_required":
         raise HTTPException(

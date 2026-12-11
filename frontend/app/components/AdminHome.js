@@ -19,6 +19,7 @@ export default async function AdminHome({
   let aiPhoneNumber = "";
   let bookingQrCode = "";
   let aiVoiceEnabled = false;
+  let subscriptionEnded = false;
  
   let currentUser = null;
   let isOwner = false;
@@ -111,6 +112,7 @@ export default async function AdminHome({
           if (response.ok) {
             const currentShop =
               await response.json();
+            subscriptionEnded = currentShop?.subscription_ended === true;
             businessPhone = currentShop?.phone || "";
             aiPhoneNumber = currentShop?.ai_phone_number || "";
             bookingQrCode = currentShop?.booking_qr_code || "";
@@ -382,6 +384,13 @@ export default async function AdminHome({
           <AdminUserBar />
         </div>
  
+        {subscriptionEnded && (
+          <div role="status" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+            This shop’s subscription has ended. Online booking is off and most admin actions are read-only.
+            {isOwner && <a href={basePath + "/account"} className="ml-2 font-semibold underline">Account Options</a>}
+          </div>
+        )}
+
         <div className="bg-white/90 rounded-3xl shadow-lg p-7 border border-indigo-100 mb-6">
           <div className="flex items-start gap-5">
             <div className="w-16 h-16 shrink-0 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center text-3xl shadow-md">
