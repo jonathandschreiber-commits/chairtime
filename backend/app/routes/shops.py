@@ -169,7 +169,6 @@ def authenticated_shop_response(
         "phone": shop.phone,
         "timezone": shop.timezone,
         "payment_policy": shop.payment_policy,
-        "subscription_ended": shop_subscription_ended(shop),
         "ai_voice_enabled": bool(
             shop.ai_voice_enabled
         ),

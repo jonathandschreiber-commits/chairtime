@@ -10,7 +10,6 @@ from fastapi import (
     BackgroundTasks,
     Depends,
     HTTPException,
-    Request,
     Security,
     status,
 )
@@ -153,8 +152,15 @@ def user_response(user: User) -> dict:
     }
 
 
+def require_active_shop_membership(db: Session, user: User) -> None:
+    shop = db.get(Shop, user.shop_id) if user.shop_id else None
+    if shop is None and user.shop_slug:
+        shop = db.query(Shop).filter_by(slug=user.shop_slug).first()
+    if shop_subscription_ended(shop):
+        raise HTTPException(403, "This shop’s DayTello subscription has ended.")
+
+
 def get_current_user(
-    request: Request,
     credentials: HTTPAuthorizationCredentials = Security(
         bearer_scheme
     ),
@@ -210,17 +216,7 @@ def get_current_user(
     ):
         raise unauthorized_error
 
-    path = request.url.path
-    if request.method not in {"GET", "HEAD", "OPTIONS"} and not (
-        path in {"/api/account/billing-portal", "/api/account/questions", "/api/account/questions/escalate"}
-        or path.startswith("/api/business/")
-        or path.endswith(("/cancel", "/refund"))
-    ):
-        shop = db.get(Shop, user.shop_id) if user.shop_id else (
-            db.query(Shop).filter_by(slug=user.shop_slug).first() if user.shop_slug else None
-        )
-        if shop_subscription_ended(shop):
-            raise HTTPException(403, "This shop’s subscription has ended. Open Account Options to manage billing.")
+    require_active_shop_membership(db, user)
 
     return user
 
@@ -521,6 +517,8 @@ def login(
                 "This account is inactive."
             ),
         )
+
+    require_active_shop_membership(db, user)
 
     access_token = create_access_token(
         user
