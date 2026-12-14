@@ -68,6 +68,10 @@ def run_startup_migrations():
 
         if dialect_name == "postgresql":
             conn.execute(text(
+                "ALTER TABLE shops ADD COLUMN IF NOT EXISTS "
+                "appointment_start_interval INTEGER NOT NULL DEFAULT 15"
+            ))
+            conn.execute(text(
                 "ALTER TABLE shops ADD COLUMN IF NOT EXISTS subscription_ends_at TIMESTAMP"
             ))
 
@@ -351,6 +355,9 @@ def run_startup_migrations():
             )
 
         elif dialect_name == "sqlite":
+            add_sqlite_column_if_missing(
+                conn, "shops", "appointment_start_interval", "INTEGER NOT NULL DEFAULT 15"
+            )
             add_sqlite_column_if_missing(conn, "shops", "subscription_ends_at", "DATETIME")
 
             add_sqlite_column_if_missing(

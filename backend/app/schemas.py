@@ -12,6 +12,10 @@ class ShopCreate(BaseModel):
     timezone: str = "America/New_York"
 
 
+class ShopAppointmentStartIntervalUpdate(BaseModel):
+    appointment_start_interval: Literal[15, 30, 60]
+
+
 class ShopPaymentPolicyUpdate(BaseModel):
     payment_policy: Literal[
         "none",

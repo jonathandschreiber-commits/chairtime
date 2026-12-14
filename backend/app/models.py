@@ -53,6 +53,8 @@ class Shop(Base):
         default="America/New_York",
     )
 
+    appointment_start_interval = Column(Integer, nullable=False, default=15, server_default="15")
+
     # ChairTime subscription billing
     stripe_customer_id = Column(
         String,

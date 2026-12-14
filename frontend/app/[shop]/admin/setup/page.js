@@ -146,6 +146,46 @@ export default function SetupPage() {
   const [savingStaffAppointmentPermission, setSavingStaffAppointmentPermission] =
     useState(false);
 
+  const [startInterval, setStartInterval] = useState(null);
+  const [savingStartInterval, setSavingStartInterval] = useState(false);
+
+  async function loadStartInterval() {
+    try {
+      const response = await fetch(
+        `/api/shops/${encodeURIComponent(shopSlug)}/appointment-start-interval`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      setStartInterval(data.appointment_start_interval);
+    } catch {
+      setMessage(t("Could not load appointment start times."));
+    }
+  }
+
+  async function saveStartInterval(value) {
+    setSavingStartInterval(true);
+    setMessage("");
+    try {
+      const response = await fetch(
+        `/api/shops/${encodeURIComponent(shopSlug)}/appointment-start-interval`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ appointment_start_interval: Number(value) }),
+        },
+      );
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      setStartInterval(data.appointment_start_interval);
+      setMessage(t("Appointment start times saved."));
+    } catch {
+      setMessage(t("Could not save appointment start times."));
+    } finally {
+      setSavingStartInterval(false);
+    }
+  }
+
   async function loadStaffAppointmentPermission() {
     if (!shopSlug) return;
 
@@ -395,6 +435,7 @@ export default function SetupPage() {
     if (shopSlug && ownerAuthorized) {
       loadData();
       loadStaffAppointmentPermission();
+      loadStartInterval();
     }
   }, [shopSlug, ownerAuthorized]);
 
@@ -1688,6 +1729,28 @@ export default function SetupPage() {
         </div>
 
         {/* SHOP-WIDE SETTINGS */}
+
+        <div className="bg-white p-6 rounded-2xl shadow-lg border border-indigo-200 space-y-3">
+          <label htmlFor="appointment-start-interval" className="block text-2xl font-bold">
+            {t("Appointment start times")}
+          </label>
+          <p id="appointment-start-interval-help" className="text-gray-600">
+            {t("Applies to online booking and the AI Receptionist.")}
+          </p>
+          <select
+            id="appointment-start-interval"
+            aria-describedby="appointment-start-interval-help"
+            className="rounded-lg border border-gray-300 bg-white p-2"
+            value={startInterval ?? ""}
+            disabled={startInterval === null || savingStartInterval}
+            onChange={(event) => saveStartInterval(event.target.value)}
+          >
+            {startInterval === null && <option value="">—</option>}
+            <option value="15">{t("Every 15 minutes")}</option>
+            <option value="30">{t("On the hour and half hour")}</option>
+            <option value="60">{t("On the hour only")}</option>
+          </select>
+        </div>
 
         <div className="bg-white p-6 rounded-2xl shadow-lg border border-indigo-200 space-y-5">
           <div>

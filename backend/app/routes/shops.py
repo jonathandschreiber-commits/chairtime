@@ -14,6 +14,7 @@ from app.database import get_db
 from app.models import Shop, User
 from app.routes.auth import get_current_user
 from app.schemas import (
+    ShopAppointmentStartIntervalUpdate,
     ShopCreate,
     ShopPaymentPolicyUpdate,
     ShopStaffAppointmentPermissionUpdate,
@@ -360,6 +361,27 @@ def get_authenticated_shop(
     return response
  
  
+@router.get("/shops/{shop_slug}/appointment-start-interval")
+@router.patch("/shops/{shop_slug}/appointment-start-interval")
+def shop_appointment_start_interval(
+    shop_slug: str,
+    payload: ShopAppointmentStartIntervalUpdate | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    clean_slug = require_owner_for_shop(shop_slug, current_user)
+    shop = db.query(Shop).filter(Shop.slug == clean_slug).first()
+    if not shop:
+        raise HTTPException(404, "Business not found.")
+
+    if payload is not None:
+        shop.appointment_start_interval = payload.appointment_start_interval
+        db.commit()
+        db.refresh(shop)
+
+    return {"appointment_start_interval": shop.appointment_start_interval}
+
+
 @router.patch(
     "/shops/{shop_slug}/payment-policy"
 )
