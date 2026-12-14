@@ -6,6 +6,7 @@
 }
 
 .hero h1 {
+  color: #a6ffea;
   font-size: clamp(2.4rem,6vw,4.6rem);
   letter-spacing: -.058em;
   line-height: 1.03;
@@ -19,13 +20,9 @@
   color: #f6efff;
 }
 
-.trial {
-  display: inline-block;
-  border: 1px solid #ffffff66;
-  border-radius: 30px;
-  padding: 5px 14px;
+.hero .trialTerms {
+  margin-bottom: 0;
   font-weight: 700;
-  font-size: .875rem;
 }
 
 .plans {

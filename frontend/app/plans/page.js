@@ -18,9 +18,9 @@ ${metaPixelSetup}
         `}
       </Script>
       <section className={styles.hero}>
-        <h1>Let clients book while you work.</h1>
-        <p>Fill your calendar, send reminders, and capture more sales. Add an AI receptionist to answer calls when you’re with a client.</p>
-        <span className={styles.trial}>30-day free trial · Plans from $49/month</span>
+        <h1>30-Day Free Trial</h1>
+        <p>Let clients book while you work. Send automatic reminders and add an AI Receptionist to answer calls when you’re with a client.</p>
+        <p className={styles.trialTerms}>Plans start at $49/month after your trial.</p>
       </section>
       <main className={styles.plans} aria-label="Compare DayTello plans">
         <section className={styles.card}>
@@ -33,7 +33,7 @@ ${metaPixelSetup}
             <li>Send automatic text confirmations and reminders</li>
             <li>Sell services and packages, text payment links, and track remaining sessions</li>
           </ul>
-          <Link href="/signup?plan=scheduling">Start my free trial</Link>
+          <Link href="/signup?plan=scheduling">Start my 30-day free trial</Link>
         </section>
         <section className={styles.card + " " + styles.ai}>
           <h2>Business Management + AI Receptionist</h2>
@@ -46,7 +46,7 @@ ${metaPixelSetup}
             <li>AI Receptionist answers questions about services, hours, and pricing</li>
             <li>AI Receptionist transfers calls to your shop or takes a voicemail</li>
           </ul>
-          <Link href="/signup?plan=scheduling_ai">Start my AI trial</Link>
+          <Link href="/signup?plan=scheduling_ai">Start my 30-day AI trial</Link>
         </section>
       </main>
     </>
