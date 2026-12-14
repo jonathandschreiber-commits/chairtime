@@ -859,6 +859,13 @@ def save_new_appointment(
     ).replace(tzinfo=None):
         raise HTTPException(400, "Please select a future appointment time.")
 
+    if require_future:
+        db.refresh(shop, attribute_names=["appointment_start_interval"])
+        start = payload.start_datetime
+        interval = shop.appointment_start_interval
+        if interval != 15 and (start.minute % interval or start.second or start.microsecond):
+            raise HTTPException(409, "Please choose an available appointment start time.")
+
     verify_new_appointment_conflicts(
         db,
         shop_slug,

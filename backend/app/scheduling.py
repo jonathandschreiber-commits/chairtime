@@ -183,6 +183,7 @@ def generate_available_slots(
     ).strip().lower()
 
     shop = db.query(Shop).filter(Shop.slug == shop_slug).first()
+    interval = shop.appointment_start_interval if shop else 15
     zone = ZoneInfo(shop.timezone if shop else "America/New_York")
     now = datetime.now(zone).replace(tzinfo=None)
     if target_date < now.date():
@@ -222,6 +223,12 @@ def generate_available_slots(
             target_date,
             start_time,
         )
+
+        if interval != 15:
+            anchor = current_start.replace(minute=0, second=0, microsecond=0)
+            step = timedelta(minutes=interval)
+            steps, remainder = divmod(current_start - anchor, step)
+            current_start = anchor + step * (steps + bool(remainder))
 
         day_end = datetime.combine(
             target_date,
@@ -271,7 +278,7 @@ def generate_available_slots(
 
             current_start = (
                 current_start
-                + timedelta(minutes=15)
+                + timedelta(minutes=interval)
             )
 
     return slots
