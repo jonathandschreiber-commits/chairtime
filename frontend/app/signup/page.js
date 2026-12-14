@@ -384,7 +384,7 @@ export default function SignupPage() {
                           );
                         }
                       }}
-                      placeholder="Mike's Barbershop"
+                      placeholder="Mike's Shop"
                       disabled={loading}
                       required
                       autoFocus
