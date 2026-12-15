@@ -40,6 +40,15 @@ class ShopSignupNotification(Base):
     payload = Column(JSON, nullable=True)
 
 
+class ShopSubscriptionNotification(Base):
+    __tablename__ = "shop_subscription_notifications"
+
+    event_id = Column(String, primary_key=True)
+    created_at = Column(DateTime, nullable=False)
+    sent_at = Column(DateTime, nullable=True)
+    payload = Column(JSON, nullable=True)
+
+
 def _utc_now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -141,6 +150,37 @@ def _deliver_checkout_email(db, shop, owner_id, plan, delivery_model, kind, buil
         db.commit()
 
     delivery = db.query(delivery_model).filter_by(shop_id=shop_id).with_for_update().one()
+    _send_delivery(db, delivery, api_key, f"daytello-{kind}/{shop_id}")
+
+
+def send_shop_subscription_notification(db, shop, event_id, changes):
+    api_key = os.getenv("RESEND_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("Subscription notification email provider is not configured")
+
+    db.query(Shop).filter_by(id=shop.id).with_for_update().one()
+    delivery = db.get(ShopSubscriptionNotification, event_id)
+    if delivery is None:
+        delivery = ShopSubscriptionNotification(
+            event_id=event_id,
+            created_at=_utc_now(),
+            payload={
+                "from": "DayTello <welcome@updates.daytello.com>",
+                "to": ["support@daytello.com"],
+                "subject": f"DayTello subscription: {changes[0][0]}",
+                "text": f"Shop: {shop.name} ({shop.slug})\n" + "\n".join(
+                    detail for _, detail in changes
+                ),
+            },
+        )
+        db.add(delivery)
+        db.commit()
+
+    delivery = db.query(ShopSubscriptionNotification).filter_by(event_id=event_id).with_for_update().one()
+    _send_delivery(db, delivery, api_key, f"daytello-subscription/{event_id}")
+
+
+def _send_delivery(db, delivery, api_key, idempotency_key):
     if delivery.sent_at is not None:
         return
     # Resend deduplicates for 24 hours. An older ambiguous attempt requires review.
@@ -153,7 +193,7 @@ def _deliver_checkout_email(db, shop, owner_id, plan, delivery_model, kind, buil
             "https://api.resend.com/emails",
             headers={
                 "Authorization": f"Bearer {api_key}",
-                "Idempotency-Key": f"daytello-{kind}/{shop_id}",
+                "Idempotency-Key": idempotency_key,
             },
             json=delivery.payload,
             timeout=8,
