@@ -10,7 +10,11 @@ from typing import Literal
 
 from app.shop_access import require_shop_booking_access
 from app.database import get_db
-from app.welcome_email import send_checkout_welcome, send_shop_signup_notification
+from app.welcome_email import (
+    send_checkout_welcome,
+    send_shop_signup_notification,
+    send_shop_subscription_notification,
+)
 from app.models import Appointment, Shop, User
 from app.routes.auth import get_current_user
 from app.routes.customer_verification import (
@@ -200,6 +204,52 @@ def subscription_end_time(subscription):
     items = get_object_value(get_object_value(subscription, "items", {}), "data", [])
     item_period_ends = {get_object_value(item, "current_period_end") for item in items}
     return timestamp_to_datetime(next(iter(item_period_ends))) if len(item_period_ends) == 1 else None
+
+
+def subscription_plan_name(subscription):
+    ai_prices = {
+        price_id
+        for price_id in (os.getenv("STRIPE_AI_VOICE_PRICE_ID"), os.getenv("STRIPE_AI_NEW_BASE_PRICE_ID"))
+        if price_id
+    }
+    items = get_object_value(get_object_value(subscription, "items", {}), "data", [])
+    if any(
+        get_stripe_id(get_object_value(item, "price")) in ai_prices
+        and (get_object_value(item, "quantity", 0) or 0) > 0
+        for item in items
+    ):
+        return "AI Receptionist + Business Management"
+    return "Business Management"
+
+
+def subscription_notification_changes(event_type, subscription, previous):
+    plan = subscription_plan_name(subscription)
+    if event_type == "customer.subscription.deleted":
+        ended = timestamp_to_datetime(get_object_value(subscription, "ended_at"))
+        effective = f"\nEffective: {ended:%Y-%m-%d %H:%M UTC}" if ended else ""
+        return [("Canceled", f"Plan canceled: {plan}{effective}")]
+
+    if event_type != "customer.subscription.updated" or not previous:
+        return []
+
+    before = {**dict(subscription), **dict(previous)}
+    if get_object_value(subscription, "status") == "canceled":
+        return []  # The deletion event is the cancellation confirmation.
+
+    changes = []
+    old_plan = subscription_plan_name(before)
+    if old_plan != plan:
+        changes.append(("Plan changed", f"Plan changed from {old_plan} to {plan}."))
+
+    end = subscription_end_time(subscription)
+    old_end = subscription_end_time(before)
+    if end != old_end:
+        if end:
+            changes.append(("Cancellation scheduled", f"{plan} is scheduled to end: {end:%Y-%m-%d %H:%M UTC}."))
+        else:
+            changes.append(("Cancellation withdrawn", f"The scheduled cancellation of {plan} was withdrawn."))
+
+    return changes
 
 
 def normalize_customer_phone(phone: str | None) -> str:
@@ -1463,10 +1513,19 @@ async def stripe_webhook(
             current_subscription = stripe.Subscription.retrieve(
                 get_stripe_id(get_object_value(stripe_object, "id"))
             )
-            sync_subscription_to_shop(
-                current_subscription,
-                db,
-            )
+            shop = sync_subscription_to_shop(current_subscription, db)
+            event_id = get_stripe_id(event)
+            if (
+                shop is not None
+                and event_id
+                and get_object_value(event, "livemode") is True
+                and str(shop.stripe_subscription_id) == str(get_stripe_id(stripe_object))
+            ):
+                changes = subscription_notification_changes(
+                    event_type, stripe_object, get_object_value(event_data, "previous_attributes"),
+                )
+                if changes:
+                    send_shop_subscription_notification(db, shop, event_id, changes)
 
     except Exception:
         db.rollback()
