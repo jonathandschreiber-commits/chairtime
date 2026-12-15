@@ -1,4 +1,4 @@
-"""Send one welcome email per live shop, even when Stripe retries checkout."""
+"""Send checkout emails once per live shop, even when Stripe retries checkout."""
 import logging
 import os
 import re
@@ -24,6 +24,15 @@ SUBJECTS = {
 
 class ShopWelcomeEmail(Base):
     __tablename__ = "shop_welcome_emails"
+
+    shop_id = Column(String, primary_key=True)
+    created_at = Column(DateTime, nullable=False)
+    sent_at = Column(DateTime, nullable=True)
+    payload = Column(JSON, nullable=True)
+
+
+class ShopSignupNotification(Base):
+    __tablename__ = "shop_signup_notifications"
 
     shop_id = Column(String, primary_key=True)
     created_at = Column(DateTime, nullable=False)
@@ -73,32 +82,70 @@ def _message(shop, owner, plan, frontend_url, *, metered_ai=False):
 
 
 def send_checkout_welcome(db, shop, *, owner_id, plan, frontend_url, metered_ai=False):
+    _deliver_checkout_email(
+        db, shop, owner_id, plan, ShopWelcomeEmail, "welcome",
+        lambda owner: _message(shop, owner, plan, frontend_url, metered_ai=metered_ai),
+    )
+
+
+def send_shop_signup_notification(db, shop, *, owner_id, plan):
+    plan_names = {
+        "scheduling": "Business Management",
+        "scheduling_ai": "AI Receptionist + Business Management",
+    }
+    if plan not in plan_names:
+        return
+
+    plan_name = plan_names[plan]
+
+    def message(owner):
+        trial_end = shop.trial_ends_at
+        if trial_end.tzinfo is None:
+            trial_end = trial_end.replace(tzinfo=timezone.utc)
+        return {
+            "from": "DayTello <welcome@updates.daytello.com>",
+            "to": ["support@daytello.com"],
+            "subject": f"New DayTello shop: {plan_name}",
+            "text": (
+                f"Shop: {shop.name}\n"
+                f"Owner email: {owner.email}\n"
+                f"Plan: {plan_name}\n"
+                f"Trial ends: {trial_end.astimezone(timezone.utc):%Y-%m-%d %H:%M UTC}"
+            ),
+        }
+
+    _deliver_checkout_email(
+        db, shop, owner_id, plan, ShopSignupNotification, "signup-notification", message,
+    )
+
+
+def _deliver_checkout_email(db, shop, owner_id, plan, delivery_model, kind, build_message):
     api_key = os.getenv("RESEND_API_KEY", "").strip()
     if not api_key or plan not in SUBJECTS or not owner_id or not shop.trial_ends_at:
-        logger.warning("Welcome email skipped because checkout email configuration is incomplete")
+        logger.warning("Checkout email skipped because checkout email configuration is incomplete")
         return
 
     shop_id = shop.id
     db.query(Shop).filter_by(id=shop_id).with_for_update().one()
-    delivery = db.get(ShopWelcomeEmail, shop_id)
+    delivery = db.get(delivery_model, shop_id)
     if delivery is None:
         owner = db.query(User).filter_by(id=owner_id, shop_id=shop_id, role="owner").one_or_none()
         if owner is None:
-            logger.warning("Welcome email skipped because checkout owner could not be verified")
+            logger.warning("Checkout email skipped because checkout owner could not be verified")
             return
-        delivery = ShopWelcomeEmail(
+        delivery = delivery_model(
             shop_id=shop_id, created_at=_utc_now(),
-            payload=_message(shop, owner, plan, frontend_url, metered_ai=metered_ai),
+            payload=build_message(owner),
         )
         db.add(delivery)
         db.commit()
 
-    delivery = db.query(ShopWelcomeEmail).filter_by(shop_id=shop_id).with_for_update().one()
+    delivery = db.query(delivery_model).filter_by(shop_id=shop_id).with_for_update().one()
     if delivery.sent_at is not None:
         return
     # Resend deduplicates for 24 hours. An older ambiguous attempt requires review.
     if _utc_now() - delivery.created_at >= timedelta(hours=23):
-        logger.error("Welcome email delivery requires reconciliation")
+        logger.error("Checkout email delivery requires reconciliation")
         return
 
     try:
@@ -106,16 +153,16 @@ def send_checkout_welcome(db, shop, *, owner_id, plan, frontend_url, metered_ai=
             "https://api.resend.com/emails",
             headers={
                 "Authorization": f"Bearer {api_key}",
-                "Idempotency-Key": f"daytello-welcome/{shop_id}",
+                "Idempotency-Key": f"daytello-{kind}/{shop_id}",
             },
             json=delivery.payload,
             timeout=8,
         )
     except httpx.RequestError:
-        raise RuntimeError("Welcome email provider request failed") from None
+        raise RuntimeError("Checkout email provider request failed") from None
     if not response.is_success:
-        logger.warning("Welcome email provider returned HTTP %s", response.status_code)
-        raise RuntimeError("Welcome email provider rejected the request")
+        logger.warning("Checkout email provider returned HTTP %s", response.status_code)
+        raise RuntimeError("Checkout email provider rejected the request")
 
     delivery.sent_at = _utc_now()
     delivery.payload = None
