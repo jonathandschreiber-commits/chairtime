@@ -10,7 +10,7 @@ from typing import Literal
 
 from app.shop_access import require_shop_booking_access
 from app.database import get_db
-from app.welcome_email import send_checkout_welcome
+from app.welcome_email import send_checkout_welcome, send_shop_signup_notification
 from app.models import Appointment, Shop, User
 from app.routes.auth import get_current_user
 from app.routes.customer_verification import (
@@ -1446,6 +1446,11 @@ async def stripe_webhook(
                         plan=get_object_value(metadata, "plan"),
                         frontend_url=get_frontend_url(),
                         metered_ai=get_object_value(metadata, "metered_ai") == "true",
+                    )
+                    send_shop_signup_notification(
+                        db, shop,
+                        owner_id=get_object_value(metadata, "owner_user_id"),
+                        plan=get_object_value(metadata, "plan"),
                     )
 
         elif event_type in {
